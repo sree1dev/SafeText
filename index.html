@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SecureText</title>
+
+  <!-- PWA -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1e1e1e" />
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- Prevent autofill leaks -->
+  <meta name="autocomplete" content="off" />
+
+  <!-- ===============================
+       SCRIPTS (ORDER MATTERS)
+       =============================== -->
+  <script defer src="log.js"></script>
+  <script defer src="crypto.js"></script>
+  <script defer src="drive.js"></script>
+  <script defer src="tree.js"></script>
+  <script defer src="cache.js"></script>
+  <script defer src="core.js"></script>
+  <script defer src="ui.js"></script>
+</head>
+
+<body>
+
+  <!-- ===============================
+       LOCK SCREEN
+  ================================ -->
+  <div id="lock-screen" class="screen active">
+    <div class="lock-container">
+      <input
+        id="lock-input"
+        type="password"
+        inputmode="text"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+        placeholder=""
+      />
+      <div id="lock-message" class="lock-message hidden">
+        JAILED !
+      </div>
+    </div>
+  </div>
+
+  <!-- ===============================
+       APP SHELL
+  ================================ -->
+  <div id="app" class="screen">
+
+    <!-- ---------- TOP BAR ---------- -->
+    <header id="top-bar">
+      <div class="top-left">
+        <button id="save-btn" class="top-btn">Save</button>
+      </div>
+
+      <div class="top-center">
+        <button class="format-btn" data-format="bold">B</button>
+        <button class="format-btn" data-format="italic">I</button>
+        <button class="format-btn" data-format="bullet">•</button>
+      </div>
+
+      <div class="top-right">
+        <button id="logout-btn" class="top-btn danger">Logout</button>
+      </div>
+    </header>
+
+    <!-- ---------- MAIN LAYOUT ---------- -->
+    <main id="main">
+
+      <!-- LEFT: TREE PANEL -->
+      <aside id="tree-panel">
+        <div id="tree-header">FILES</div>
+        <div id="tree"></div>
+      </aside>
+
+      <!-- RESIZER -->
+      <div id="panel-resizer"></div>
+
+      <!-- RIGHT: EDITOR -->
+      <section id="editor-panel">
+        <div id="editor-header"></div>
+        <div
+          id="editor"
+          contenteditable="true"
+          spellcheck="false"
+        ></div>
+      </section>
+
+    </main>
+  </div>
+
+</body>
+</html>
