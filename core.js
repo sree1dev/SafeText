@@ -14,7 +14,7 @@ const JAIL_DURATION_MS = 10 * 60 * 1000;
 const TEMP_PASSWORD = "test";
 
 // idle-commit config
-const IDLE_COMMIT_MS = 5000;
+const IDLE_COMMIT_MS = 1000;
 
 // --------------------
 // CORE STATE
@@ -28,7 +28,6 @@ const Core = {
   driveReady: false,
   bootstrapped: false,
 
-  // password attempt state
   idleTimer: null
 };
 
@@ -62,12 +61,21 @@ function wipeSecrets() {
 }
 
 // --------------------
-// PASSWORD INPUT (IDLE-COMMIT)
+// PASSWORD INPUT (INSTANT + IDLE)
 // --------------------
 Core.checkPasswordProgress = function (input) {
   if (isJailed()) return { status: "JAILED" };
 
-  // reset idle timer on every keystroke
+  // 🔑 instant success on exact match
+  if (input === TEMP_PASSWORD) {
+    clearTimeout(Core.idleTimer);
+    Core.failCount = 0;
+    Core.jailedUntil = 0;
+    Core.onUnlockSuccess();
+    return { status: "SUCCESS" };
+  }
+
+  // otherwise use idle-commit
   clearTimeout(Core.idleTimer);
 
   Core.idleTimer = setTimeout(() => {
@@ -80,13 +88,8 @@ Core.checkPasswordProgress = function (input) {
 function commitPasswordAttempt(input) {
   if (isJailed()) return;
 
-  // correct password
-  if (input === TEMP_PASSWORD) {
-    Core.failCount = 0;
-    Core.jailedUntil = 0;
-    Core.onUnlockSuccess();
-    return;
-  }
+  // ignore if unlocked meanwhile
+  if (!Core.locked) return;
 
   // wrong attempt
   Core.failCount++;
@@ -95,7 +98,7 @@ function commitPasswordAttempt(input) {
     jail();
   }
 
-  // tell UI to clear silently
+  // clear silently
   if (window.UI && UI.clearPasswordInput) {
     UI.clearPasswordInput();
   }

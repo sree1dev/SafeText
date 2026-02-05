@@ -14,12 +14,14 @@
   <!-- Prevent autofill leaks -->
   <meta name="autocomplete" content="off" />
 
-  <!-- ===============================
-       SCRIPTS (ORDER MATTERS)
-       =============================== -->
+  <!-- GOOGLE IDENTITY -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <!-- APP SCRIPTS -->
   <script defer src="log.js"></script>
   <script defer src="crypto.js"></script>
   <script defer src="drive.js"></script>
+  <script defer src="driveauth.js"></script>
   <script defer src="tree.js"></script>
   <script defer src="cache.js"></script>
   <script defer src="core.js"></script>
@@ -28,9 +30,7 @@
 
 <body>
 
-  <!-- ===============================
-       LOCK SCREEN
-  ================================ -->
+  <!-- LOCK SCREEN -->
   <div id="lock-screen" class="screen active">
     <div class="lock-container">
       <input
@@ -41,7 +41,6 @@
         autocorrect="off"
         autocapitalize="off"
         spellcheck="false"
-        placeholder=""
       />
       <div id="lock-message" class="lock-message hidden">
         JAILED !
@@ -49,21 +48,19 @@
     </div>
   </div>
 
-  <!-- ===============================
-       APP SHELL
-  ================================ -->
+  <!-- APP -->
   <div id="app" class="screen">
 
-    <!-- ---------- TOP BAR ---------- -->
+    <!-- TOP BAR -->
     <header id="top-bar">
       <div class="top-left">
         <button id="save-btn" class="top-btn">Save</button>
       </div>
 
       <div class="top-center">
-        <button class="format-btn" data-format="bold">B</button>
-        <button class="format-btn" data-format="italic">I</button>
-        <button class="format-btn" data-format="bullet">•</button>
+        <button class="format-btn">B</button>
+        <button class="format-btn">I</button>
+        <button class="format-btn">•</button>
       </div>
 
       <div class="top-right">
@@ -71,19 +68,26 @@
       </div>
     </header>
 
-    <!-- ---------- MAIN LAYOUT ---------- -->
+    <!-- MAIN -->
     <main id="main">
 
-      <!-- LEFT: TREE PANEL -->
+      <!-- TREE PANEL -->
       <aside id="tree-panel">
-        <div id="tree-header">FILES</div>
+        <div id="tree-header">
+          <span>FILES</span>
+          <div id="tree-actions">
+            <button id="add-folder-btn" title="New Folder">＋📁</button>
+            <button id="add-file-btn" title="New File">＋📄</button>
+          </div>
+        </div>
+
         <div id="tree"></div>
       </aside>
 
       <!-- RESIZER -->
       <div id="panel-resizer"></div>
 
-      <!-- RIGHT: EDITOR -->
+      <!-- EDITOR -->
       <section id="editor-panel">
         <div id="editor-header"></div>
         <div

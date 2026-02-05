@@ -18,16 +18,22 @@ const editorEl = document.getElementById("editor");
 const saveBtn  = document.getElementById("save-btn");
 const logoutBtn = document.getElementById("logout-btn");
 
+const addFolderBtn = document.getElementById("add-folder-btn");
+const addFileBtn   = document.getElementById("add-file-btn");
+
 // --------------------
 // UI STATE
 // --------------------
 let unlocking = false;
 
+// visible ROOT is the default + fallback
+let selectedNodeId = "ROOT";
+let selectedNodeType = "folder";
+
 // --------------------
 // LOCK / APP
 // --------------------
 function showLock() {
-  Log.info("UI", "showLock");
   lockScreen.classList.add("active");
   appScreen.classList.remove("active");
   lockInput.disabled = false;
@@ -37,7 +43,6 @@ function showLock() {
 }
 
 function showApp() {
-  Log.info("UI", "showApp");
   lockScreen.classList.remove("active");
   appScreen.classList.add("active");
   renderTree();
@@ -47,7 +52,6 @@ function showApp() {
 // JAIL
 // --------------------
 function showJail() {
-  Log.warn("UI", "JAILED");
   lockInput.disabled = true;
   lockMsg.classList.remove("hidden");
 }
@@ -64,42 +68,102 @@ UI.clearPasswordInput = function () {
 // --------------------
 function renderTree() {
   treeEl.innerHTML = "";
-  renderNode(Tree.getIndex().root, treeEl, 0);
+
+  // render ONLY the visible ROOT
+  const root = Tree.getRootFolder();
+  renderNode(root, treeEl, 0);
 }
 
 function renderNode(node, container, depth) {
   if (node.type !== "folder") return;
 
+  const div = document.createElement("div");
+  div.className = "tree-node tree-folder";
+  div.style.paddingLeft = `${depth * 12}px`;
+  div.dataset.id = node.id;
+  div.textContent = `📁 ${node.name}`;
+
+  if (node.id === selectedNodeId) {
+    div.classList.add("tree-selected");
+  }
+
+  div.onclick = () => {
+    selectedNodeId = node.id;
+    selectedNodeType = "folder";
+    Tree.toggleFolder(node.id);
+    renderTree();
+  };
+
+  container.appendChild(div);
+
+  if (node.collapsed) return;
+
   for (const child of node.children) {
-    const div = document.createElement("div");
-    div.className = "tree-node";
-    div.style.paddingLeft = `${depth * 12}px`;
-
     if (child.type === "folder") {
-      div.textContent = `📁 ${child.name}`;
-      div.classList.add("tree-folder");
-      div.onclick = () => {
-        Tree.toggleFolder(child.id);
-        renderTree();
-      };
-      container.appendChild(div);
-
-      if (!child.collapsed) {
-        renderNode(child, container, depth + 1);
-      }
+      renderNode(child, container, depth + 1);
     }
 
     if (child.type === "file") {
-      div.textContent = `📄 ${child.name}`;
-      div.classList.add("tree-file");
-      div.onclick = async () => {
+      const f = document.createElement("div");
+      f.className = "tree-node tree-file";
+      f.style.paddingLeft = `${(depth + 1) * 12}px`;
+      f.textContent = `📄 ${child.name}`;
+
+      if (child.id === selectedNodeId) {
+        f.classList.add("tree-selected");
+      }
+
+      f.onclick = async () => {
+        selectedNodeId = child.id;
+        selectedNodeType = "file";
         await Core.openFile(child.id);
         editorEl.textContent = Cache.getContent(child.id);
+        renderTree();
       };
-      container.appendChild(div);
+
+      container.appendChild(f);
     }
   }
 }
+
+// --------------------
+// ADD FOLDER / FILE (ROOT-AWARE)
+// --------------------
+addFolderBtn.onclick = () => {
+  const name = prompt("Folder name");
+  if (!name) return;
+
+  const parentId =
+    selectedNodeType === "folder" ? selectedNodeId : "ROOT";
+
+  const parent = Tree.getNode(parentId);
+  if (parent) parent.collapsed = false;
+
+  const id = Tree.createFolder(parentId, name);
+  selectedNodeId = id;
+  selectedNodeType = "folder";
+
+  renderTree();
+};
+
+addFileBtn.onclick = () => {
+  const name = prompt("File name");
+  if (!name) return;
+
+  const parentId =
+    selectedNodeType === "folder" ? selectedNodeId : "ROOT";
+
+  const parent = Tree.getNode(parentId);
+  if (parent) parent.collapsed = false;
+
+  const fileId = Tree.createFile(parentId, name);
+  selectedNodeId = fileId;
+  selectedNodeType = "file";
+
+  Core.openFile(fileId);
+  editorEl.textContent = "";
+  renderTree();
+};
 
 // --------------------
 // EDITOR
@@ -133,20 +197,13 @@ lockInput.addEventListener("input", () => {
   if (lockInput.disabled || unlocking) return;
 
   const result = Core.checkPasswordProgress(lockInput.value);
-
-  if (result.status === "JAILED") {
-    showJail();
-    return;
-  }
-
-  // SUCCESS is handled internally by Core.onUnlockSuccess()
-  // UI reacts only when app state changes
+  if (result.status === "JAILED") showJail();
 });
 
 // --------------------
-// WATCH FOR UNLOCK SIDE-EFFECT
+// WATCH FOR UNLOCK
 // --------------------
-const unlockObserver = setInterval(() => {
+setInterval(() => {
   if (!Core.locked && lockScreen.classList.contains("active")) {
     showApp();
   }

@@ -11,12 +11,20 @@ const Tree = {};
 // --------------------
 let index = {
   version: 1,
+
+  // INTERNAL SYSTEM ROOT (never shown)
   root: {
-    id: "root",
+    id: "__system_root__",
     type: "folder",
-    name: "ROOT",
-    collapsed: false,
-    children: []
+    children: [
+      {
+        id: "ROOT",
+        type: "folder",
+        name: "ROOT",
+        collapsed: false,
+        children: []
+      }
+    ]
   }
 };
 
@@ -57,7 +65,7 @@ Tree.loadIndex = function (json) {
   Log.info("TREE", "loadIndex");
   try {
     const parsed = JSON.parse(json);
-    if (parsed?.root?.type === "folder") {
+    if (parsed?.root?.children?.length) {
       index = parsed;
     } else {
       throw new Error("Invalid index format");
@@ -74,6 +82,13 @@ Tree.exportIndex = function () {
 
 Tree.getIndex = function () {
   return index;
+};
+
+// --------------------
+// ROOT ACCESS (IMPORTANT)
+// --------------------
+Tree.getRootFolder = function () {
+  return index.root.children[0]; // the visible ROOT
 };
 
 // --------------------
@@ -145,7 +160,7 @@ Tree.renameFile = function (id, name) {
 // DELETE
 // --------------------
 Tree.deleteNode = function (id) {
-  if (id === "root") return;
+  if (id === "ROOT") return; // ROOT is immutable
   Log.info("TREE", "deleteNode", id);
   removeNode(index.root, id);
 };
