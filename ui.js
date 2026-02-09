@@ -19,6 +19,7 @@ const logoutBtn = document.getElementById("logout-btn");
 
 const addFolderBtn = document.getElementById("add-folder-btn");
 const addFileBtn   = document.getElementById("add-file-btn");
+const recycleBtn   = document.getElementById("recycle-btn");
 
 const treePanel   = document.getElementById("tree-panel");
 const panelResizer = document.getElementById("panel-resizer");
@@ -143,6 +144,15 @@ function makeRow(node, depth, type) {
 
   return div;
 }
+
+// --------------------
+// RECYCLE BUTTON
+// --------------------
+recycleBtn.onclick = () => {
+  showingRecycle = !showingRecycle;
+  deleteArmedId = null;
+  renderTree();
+};
 
 // --------------------
 // RENAME (F2)
