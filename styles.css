@@ -33,7 +33,6 @@ html, body {
 #lock-screen {
   align-items: center;
   justify-content: center;
-  background: #1e1e1e;
 }
 
 .lock-container {
@@ -54,9 +53,7 @@ html, body {
   text-align: center;
 }
 
-#lock-input:disabled {
-  opacity: 0.5;
-}
+#lock-input:disabled { opacity: 0.5; }
 
 .lock-message {
   margin-top: 20px;
@@ -64,9 +61,7 @@ html, body {
   letter-spacing: 2px;
 }
 
-.hidden {
-  display: none;
-}
+.hidden { display: none; }
 
 /* ===============================
    APP SHELL
@@ -88,25 +83,9 @@ html, body {
   border-bottom: 1px solid #333;
 }
 
-.top-left,
-.top-center,
-.top-right {
-  display: flex;
-  align-items: center;
-}
-
-.top-left {
-  flex: 1;
-}
-
-.top-center {
-  gap: 6px;
-}
-
-.top-right {
-  flex: 1;
-  justify-content: flex-end;
-}
+.top-left { flex: 1; }
+.top-center { display: flex; gap: 6px; }
+.top-right { flex: 1; display: flex; justify-content: flex-end; }
 
 .top-btn {
   background: #333;
@@ -116,13 +95,8 @@ html, body {
   cursor: pointer;
 }
 
-.top-btn:hover {
-  background: #444;
-}
-
-.top-btn.danger {
-  background: #4a2a2a;
-}
+.top-btn:hover { background: #444; }
+.top-btn.danger { background: #4a2a2a; }
 
 .format-btn {
   background: transparent;
@@ -147,6 +121,7 @@ html, body {
 #tree-panel {
   width: 240px;
   min-width: 180px;
+  max-width: 360px;
   background: #181818;
   border-right: 1px solid #333;
   display: flex;
@@ -158,31 +133,48 @@ html, body {
   font-size: 12px;
   color: #aaa;
   border-bottom: 1px solid #333;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 #tree {
   flex: 1;
-  padding: 6px 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px 0;
   font-size: 14px;
 }
 
-/* Tree nodes */
+/* ===============================
+   TREE STRUCTURE — CORRECTED
+================================ */
+
 .tree-node {
-  padding: 4px 10px;
+  position: relative;
+  padding: 6px 10px 6px 32px;
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
 }
-
-.tree-node:hover {
-  background: #2a2a2a;
+/* ===============================
+   SELECTION
+================================ */
+.tree-selected {
+  background: rgba(90, 130, 255, 0.22);
 }
 
-/* Folder & File Visual Rules */
+.tree-selected::before,
+.tree-selected::after {
+  background: rgba(90,130,255,0.8);
+}
+
+/* ===============================
+   NODE TYPES
+================================ */
 .tree-folder {
   color: #f2d94c;
-  font-weight: bold;
+  font-weight: 700;
 }
 
 .tree-file {
@@ -197,6 +189,8 @@ html, body {
   background: #333;
   cursor: col-resize;
 }
+
+#panel-resizer:hover { background: #555; }
 
 /* ===============================
    EDITOR PANEL
@@ -224,14 +218,9 @@ html, body {
 }
 
 /* ===============================
-   MOBILE SAFETY
+   MOBILE
 ================================ */
 @media (max-width: 768px) {
-  #tree-panel {
-    width: 200px;
-  }
-
-  #top-bar {
-    height: 48px;
-  }
+  #tree-panel { width: 200px; }
+  #top-bar { height: 48px; }
 }

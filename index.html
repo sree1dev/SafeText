@@ -53,9 +53,7 @@
 
     <!-- TOP BAR -->
     <header id="top-bar">
-      <div class="top-left">
-        <button id="save-btn" class="top-btn">Save</button>
-      </div>
+      <div class="top-left"></div>
 
       <div class="top-center">
         <button class="format-btn">B</button>
@@ -64,9 +62,13 @@
       </div>
 
       <div class="top-right">
+        <button id="save-btn" class="top-btn">Save</button>
         <button id="logout-btn" class="top-btn danger">Logout</button>
       </div>
     </header>
+
+    <!-- PATH BAR -->
+    <div id="path-bar"></div>
 
     <!-- MAIN -->
     <main id="main">
@@ -76,6 +78,7 @@
         <div id="tree-header">
           <span>FILES</span>
           <div id="tree-actions">
+            <button id="recycle-btn" title="Recycle Bin">🗑</button>
             <button id="add-folder-btn" title="New Folder">＋📁</button>
             <button id="add-file-btn" title="New File">＋📄</button>
           </div>
@@ -87,14 +90,24 @@
       <!-- RESIZER -->
       <div id="panel-resizer"></div>
 
-      <!-- EDITOR -->
+      <!-- EDITOR AREA (split-ready) -->
       <section id="editor-panel">
+
         <div id="editor-header"></div>
-        <div
-          id="editor"
-          contenteditable="true"
-          spellcheck="false"
-        ></div>
+
+        <div id="editor-container">
+
+          <div
+            id="editor"
+            class="editor-pane"
+            contenteditable="true"
+            spellcheck="false"
+          ></div>
+
+          <!-- second pane injected dynamically -->
+
+        </div>
+
       </section>
 
     </main>

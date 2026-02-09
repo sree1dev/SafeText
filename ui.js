@@ -1,6 +1,5 @@
 /* ui.js
    UI ONLY — no crypto, no drive, no persistence
-   No password knowledge
 */
 
 const UI = {};
@@ -21,17 +20,18 @@ const logoutBtn = document.getElementById("logout-btn");
 const addFolderBtn = document.getElementById("add-folder-btn");
 const addFileBtn   = document.getElementById("add-file-btn");
 
+const treePanel   = document.getElementById("tree-panel");
+const panelResizer = document.getElementById("panel-resizer");
+
 // --------------------
 // UI STATE
 // --------------------
 let unlocking = false;
-
-// visible ROOT is the default + fallback
 let selectedNodeId = "ROOT";
 let selectedNodeType = "folder";
+let deleteArmedId = null;
+let showingRecycle = false;
 
-// --------------------
-// LOCK / APP
 // --------------------
 function showLock() {
   lockScreen.classList.add("active");
@@ -48,101 +48,196 @@ function showApp() {
   renderTree();
 }
 
-// --------------------
-// JAIL
-// --------------------
 function showJail() {
   lockInput.disabled = true;
   lockMsg.classList.remove("hidden");
 }
 
-// --------------------
-// PASSWORD INPUT API (CALLED BY CORE)
-// --------------------
-UI.clearPasswordInput = function () {
+UI.clearPasswordInput = () => {
   lockInput.value = "";
 };
 
 // --------------------
-// TREE RENDERING
+// TREE / RECYCLE RENDER
 // --------------------
 function renderTree() {
   treeEl.innerHTML = "";
 
-  // render ONLY the visible ROOT
-  const root = Tree.getRootFolder();
-  renderNode(root, treeEl, 0);
-}
-
-function renderNode(node, container, depth) {
-  if (node.type !== "folder") return;
-
-  const div = document.createElement("div");
-  div.className = "tree-node tree-folder";
-  div.style.paddingLeft = `${depth * 12}px`;
-  div.dataset.id = node.id;
-  div.textContent = `📁 ${node.name}`;
-
-  if (node.id === selectedNodeId) {
-    div.classList.add("tree-selected");
+  if (showingRecycle) {
+    renderRecycle();
+    return;
   }
 
-  div.onclick = () => {
+  const root = Tree.getRootFolder();
+  renderFolder(root, 0);
+}
+
+function renderFolder(folder, depth) {
+  const row = makeRow(folder, depth, "folder");
+  treeEl.appendChild(row);
+
+  if (folder.collapsed) return;
+
+  for (const child of folder.children) {
+    if (child.type === "folder") {
+      renderFolder(child, depth + 1);
+    } else {
+      treeEl.appendChild(makeRow(child, depth + 1, "file"));
+    }
+  }
+}
+
+function renderRecycle() {
+  const items = Tree.listRecycleBin();
+
+  for (const entry of items) {
+    const node = entry.node;
+    const div = document.createElement("div");
+    div.className = "tree-node";
+    div.textContent =
+      node.type === "folder"
+        ? `🗑 📁 ${node.name}`
+        : `🗑 📄 ${node.name}`;
+
+    div.onmousedown = (e) => {
+      if (e.button === 1) {
+        e.preventDefault();
+        Tree.restoreFromRecycle(node.id);
+        renderTree();
+      }
+    };
+
+    treeEl.appendChild(div);
+  }
+}
+
+function makeRow(node, depth, type) {
+  const div = document.createElement("div");
+  div.className = `tree-node tree-${type}`;
+  div.style.paddingLeft = `${depth * 16}px`;
+  div.dataset.id = node.id;
+
+  if (node.id === selectedNodeId) div.classList.add("tree-selected");
+
+  if (type === "folder") {
+    const arrow = node.collapsed ? "▶" : "▼";
+    div.textContent = `${arrow} 📁 ${node.name}`;
+  } else {
+    div.textContent = `   📄 ${node.name}`;
+  }
+
+  div.onclick = async () => {
+    showingRecycle = false;
     selectedNodeId = node.id;
-    selectedNodeType = "folder";
-    Tree.toggleFolder(node.id);
+    selectedNodeType = type;
+    deleteArmedId = null;
+
+    if (type === "folder") {
+      Tree.toggleFolder(node.id);
+    } else {
+      await Core.openFile(node.id);
+      editorEl.textContent = Cache.getContent(node.id);
+    }
     renderTree();
   };
 
-  container.appendChild(div);
+  return div;
+}
 
-  if (node.collapsed) return;
+// --------------------
+// RENAME (F2)
+// --------------------
+window.addEventListener("keydown", (e) => {
+  if (e.key === "F2") {
+    const node = Tree.getNode(selectedNodeId);
+    if (!node || selectedNodeId === "ROOT") return;
 
-  for (const child of node.children) {
-    if (child.type === "folder") {
-      renderNode(child, container, depth + 1);
-    }
+    const row = [...treeEl.children].find(el => el.dataset.id === selectedNodeId);
+    if (!row) return;
 
-    if (child.type === "file") {
-      const f = document.createElement("div");
-      f.className = "tree-node tree-file";
-      f.style.paddingLeft = `${(depth + 1) * 12}px`;
-      f.textContent = `📄 ${child.name}`;
+    startRename(row, node, node.type);
+  }
+});
 
-      if (child.id === selectedNodeId) {
-        f.classList.add("tree-selected");
-      }
+function startRename(row, node, type) {
+  const input = document.createElement("input");
+  input.value = node.name;
+  input.className = "tree-rename-input";
 
-      f.onclick = async () => {
-        selectedNodeId = child.id;
-        selectedNodeType = "file";
-        await Core.openFile(child.id);
-        editorEl.textContent = Cache.getContent(child.id);
-        renderTree();
-      };
+  row.textContent = "";
+  row.appendChild(input);
+  input.focus();
+  input.select();
 
-      container.appendChild(f);
-    }
+  input.onkeydown = (e) => {
+    if (e.key === "Enter") commitRename();
+    if (e.key === "Escape") renderTree();
+  };
+
+  input.onblur = commitRename;
+
+  function commitRename() {
+    const val = input.value.trim();
+    if (!val) return renderTree();
+
+    if (type === "folder") Tree.renameFolder(node.id, val);
+    else Tree.renameFile(node.id, val);
+
+    renderTree();
   }
 }
 
 // --------------------
-// ADD FOLDER / FILE (ROOT-AWARE)
+// DELETE KEY FLOW (SOFT)
 // --------------------
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Delete") return;
+  if (!selectedNodeId || selectedNodeId === "ROOT") return;
+
+  if (deleteArmedId !== selectedNodeId) {
+    deleteArmedId = selectedNodeId;
+    alert("Press DELETE again to confirm deletion");
+    return;
+  }
+
+  Tree.deleteNode(selectedNodeId);
+  deleteArmedId = null;
+  selectedNodeId = "ROOT";
+  selectedNodeType = "folder";
+  renderTree();
+});
+
+// --------------------
+// ADD FOLDER / FILE
+// --------------------
+function findParentFolder(current, targetId) {
+  if (!current.children) return null;
+  for (const child of current.children) {
+    if (child.id === targetId) return current;
+    if (child.type === "folder") {
+      const found = findParentFolder(child, targetId);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+function resolveCreationParent() {
+  if (selectedNodeType === "folder") return Tree.getNode(selectedNodeId);
+  const root = Tree.getIndex().root;
+  return findParentFolder(root, selectedNodeId) || Tree.getRootFolder();
+}
+
 addFolderBtn.onclick = () => {
   const name = prompt("Folder name");
   if (!name) return;
 
-  const parentId =
-    selectedNodeType === "folder" ? selectedNodeId : "ROOT";
-
-  const parent = Tree.getNode(parentId);
+  const parent = resolveCreationParent();
   if (parent) parent.collapsed = false;
 
-  const id = Tree.createFolder(parentId, name);
+  const id = Tree.createFolder(parent.id, name);
   selectedNodeId = id;
   selectedNodeType = "folder";
-
   renderTree();
 };
 
@@ -150,71 +245,63 @@ addFileBtn.onclick = () => {
   const name = prompt("File name");
   if (!name) return;
 
-  const parentId =
-    selectedNodeType === "folder" ? selectedNodeId : "ROOT";
-
-  const parent = Tree.getNode(parentId);
+  const parent = resolveCreationParent();
   if (parent) parent.collapsed = false;
 
-  const fileId = Tree.createFile(parentId, name);
-  selectedNodeId = fileId;
+  const id = Tree.createFile(parent.id, name);
+  selectedNodeId = id;
   selectedNodeType = "file";
 
-  Core.openFile(fileId);
+  Core.openFile(id);
   editorEl.textContent = "";
   renderTree();
 };
 
 // --------------------
-// EDITOR
-// --------------------
 editorEl.addEventListener("input", () => {
   Core.onEditorChange(editorEl.textContent);
 });
 
-// --------------------
-// TOP BAR
-// --------------------
-saveBtn.onclick = async () => {
-  await Core.saveAll();
-};
-
+saveBtn.onclick = () => Core.saveAll();
 logoutBtn.onclick = async () => {
   await Core.logout();
   showLock();
 };
 
-// --------------------
-// PASSWORD INPUT (DUMB PIPE)
-// --------------------
 lockInput.addEventListener("input", () => {
   if (Core.isJailReleased()) {
     lockInput.disabled = false;
     lockMsg.classList.add("hidden");
-    lockInput.focus();
   }
-
   if (lockInput.disabled || unlocking) return;
-
-  const result = Core.checkPasswordProgress(lockInput.value);
-  if (result.status === "JAILED") showJail();
+  if (Core.checkPasswordProgress(lockInput.value).status === "JAILED") showJail();
 });
 
 // --------------------
-// WATCH FOR UNLOCK
+// PANEL RESIZE
+// --------------------
+let resizing = false;
+
+panelResizer.onmousedown = () => {
+  resizing = true;
+  document.body.style.cursor = "col-resize";
+};
+
+window.onmousemove = (e) => {
+  if (!resizing) return;
+  const w = Math.min(360, Math.max(180, e.clientX));
+  treePanel.style.width = w + "px";
+};
+
+window.onmouseup = () => {
+  resizing = false;
+  document.body.style.cursor = "";
+};
+
 // --------------------
 setInterval(() => {
-  if (!Core.locked && lockScreen.classList.contains("active")) {
-    showApp();
-  }
+  if (!Core.locked && lockScreen.classList.contains("active")) showApp();
 }, 50);
 
-// --------------------
-// BOOT
-// --------------------
 showLock();
-
-// --------------------
-// EXPORT
-// --------------------
 window.UI = UI;

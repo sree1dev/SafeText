@@ -12,7 +12,6 @@ const Tree = {};
 let index = {
   version: 1,
 
-  // INTERNAL SYSTEM ROOT (never shown)
   root: {
     id: "__system_root__",
     type: "folder",
@@ -25,7 +24,9 @@ let index = {
         children: []
       }
     ]
-  }
+  },
+
+  recycleBin: [] // <--- NEW
 };
 
 // --------------------
@@ -47,15 +48,25 @@ function findNode(node, id) {
   return null;
 }
 
-function removeNode(parent, id) {
-  if (!parent?.children) return;
+function findParent(node, childId) {
+  if (!node?.children) return null;
 
-  parent.children = parent.children.filter(c => c.id !== id);
-  for (const child of parent.children) {
+  for (const child of node.children) {
+    if (child.id === childId) return node;
     if (child.type === "folder") {
-      removeNode(child, id);
+      const found = findParent(child, childId);
+      if (found) return found;
     }
   }
+  return null;
+}
+
+function removeDirectChild(parent, id) {
+  if (!parent?.children) return null;
+  const idx = parent.children.findIndex(c => c.id === id);
+  if (idx === -1) return null;
+  const [removed] = parent.children.splice(idx, 1);
+  return removed;
 }
 
 // --------------------
@@ -66,6 +77,7 @@ Tree.loadIndex = function (json) {
   try {
     const parsed = JSON.parse(json);
     if (parsed?.root?.children?.length) {
+      if (!parsed.recycleBin) parsed.recycleBin = [];
       index = parsed;
     } else {
       throw new Error("Invalid index format");
@@ -85,10 +97,26 @@ Tree.getIndex = function () {
 };
 
 // --------------------
-// ROOT ACCESS (IMPORTANT)
+// ROOT ACCESS
 // --------------------
 Tree.getRootFolder = function () {
-  return index.root.children[0]; // the visible ROOT
+  return index.root.children[0];
+};
+
+// --------------------
+// RECYCLE BIN ACCESS
+// --------------------
+Tree.listRecycleBin = function () {
+  return index.recycleBin || [];
+};
+
+// --------------------
+// PARENT LOOKUP
+// --------------------
+Tree.getParentFolderId = function (id) {
+  const parent = findParent(index.root, id);
+  if (!parent) return null;
+  return parent.id;
 };
 
 // --------------------
@@ -157,12 +185,38 @@ Tree.renameFile = function (id, name) {
 };
 
 // --------------------
-// DELETE
+// DELETE → RECYCLE (SOFT)
 // --------------------
 Tree.deleteNode = function (id) {
-  if (id === "ROOT") return; // ROOT is immutable
-  Log.info("TREE", "deleteNode", id);
-  removeNode(index.root, id);
+  if (id === "ROOT") return;
+
+  const parent = findParent(index.root, id);
+  if (!parent) return;
+
+  const removed = removeDirectChild(parent, id);
+  if (!removed) return;
+
+  index.recycleBin.push({
+    node: removed,
+    originalParentId: parent.id
+  });
+
+  Log.info("TREE", "recycled", id);
+};
+
+// --------------------
+// RESTORE FROM RECYCLE
+// --------------------
+Tree.restoreFromRecycle = function (nodeId) {
+  const idx = index.recycleBin.findIndex(e => e.node.id === nodeId);
+  if (idx === -1) return;
+
+  const entry = index.recycleBin.splice(idx, 1)[0];
+  const parent = findNode(index.root, entry.originalParentId) || Tree.getRootFolder();
+
+  parent.children.push(entry.node);
+
+  Log.info("TREE", "restored", nodeId);
 };
 
 // --------------------
@@ -178,11 +232,7 @@ Tree.listChildren = function (folderId) {
 };
 
 // --------------------
-// BOOT LOG
-// --------------------
 Log.info("TREE", "initialized");
+// --------------------
 
-// --------------------
-// EXPORT
-// --------------------
 window.Tree = Tree;
